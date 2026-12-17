@@ -25,16 +25,22 @@ const noCodex = (root: string) => ({ base: join(root, "unused"), qualified: [], 
 test("each engine is checked with its own status command, and its answer read as a status", posixOnly, async (t) => {
   const root = await mkdtemp(join(tmpdir(), "ace-engine-checks-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const claudeIn = await program(root, "claude-in", "auth status --json", `printf '%s' '{"loggedIn":true,"authMethod":"claude.ai"}'`);
-  const claudeOut = await program(root, "claude-out", "auth status --json", `printf '%s' '{"loggedIn":false}'; exit 1`);
-  const slow = await program(root, "slow", "auth status --json", `sleep 5; printf '%s' '{"loggedIn":true}'`);
+  const command = (seconds: number) => `exec --cwd ${root} --timeout ${seconds} -- claude auth status --json`;
+  const claudeIn = await program(root, "hc-in", command(5), `printf '%s' '{"loggedIn":true,"authMethod":"claude.ai"}'`);
+  const claudeOut = await program(root, "hc-out", command(5), `printf '%s' '{"loggedIn":false}'; exit 1`);
+  const absent = await program(root, "hc-absent", command(5),
+    `echo '{"error":{"kind":"spawn_failed","message":"cannot start claude: No such file or directory (os error 2)"}}' >&2; exit 1`);
+  const denied = await program(root, "hc-denied", command(5),
+    `echo '{"error":{"kind":"spawn_failed","message":"cannot start claude: Permission denied (os error 13)"}}' >&2; exit 1`);
+  const slow = await program(root, "slow", command(1), `sleep 5; printf '%s' '{"loggedIn":true}'`);
   const wrong = await program(root, "wrong", "something else", "exit 0");
-  const missing = join(root, "not-installed");
-  const checks = (claude: string, timeout?: number) => localEngineChecks(noCodex(root), { claude, codex: missing }, timeout);
+  const checks = (core: string, timeout?: number) => localEngineChecks(noCodex(root), { core, home: root }, timeout);
 
   assert.equal(await checks(claudeIn).check("claude"), "ready");
   assert.equal(await checks(claudeOut).check("claude"), "signed_out");
-  assert.equal(await checks(missing).check("claude"), "missing");
+  assert.equal(await checks(absent).check("claude"), "missing");
+  assert.equal(await checks(denied).check("claude"), "unknown");
+  assert.equal(await checks(join(root, "no-core")).check("claude"), "unknown");
   // No answer in time: the program is stopped and the engine is not ready.
   const started = Date.now();
   assert.equal(await checks(slow, 200).check("claude"), "unknown");
@@ -86,7 +92,7 @@ async function home(t: TestContext, { login = true } = {}) {
 /** The Codex check of a daemon whose process id is 4242, with this base, qualified versions and policy files. */
 function codexCheck(codex: string, base: string, { qualified = ["0.174.0"] as readonly string[], managed = [] as string[] } = {}) {
   const profiles = tempMcpConfigs("http://127.0.0.1:3000", { base, pid: 4242 });
-  return localEngineChecks({ base, qualified, managed, profiles }, { claude: "/nonexistent", codex }).check("codex");
+  return localEngineChecks({ base, qualified, managed, profiles }, { core: "/nonexistent", home: base, codexProgram: codex }).check("codex");
 }
 
 const ACE_ONLY = {

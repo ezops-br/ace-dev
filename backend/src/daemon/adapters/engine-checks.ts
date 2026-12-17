@@ -6,9 +6,6 @@ import type { EngineChecks, McpConfigs } from "../application/ports.js";
 import { type BaseEntry, checkEnv, isAbsent, isQualified, onlyAce, profileNameOf, unexpectedInBase } from "../domain/codex.js";
 import { CHECK_TIMEOUT_MS, type CheckAnswer, STATUS_COMMANDS, STATUS_OF, codexStatus } from "../domain/engine.js";
 
-/** The program of each engine, found on this daemon's PATH. */
-const PROGRAMS = { claude: "claude", codex: "codex" } as const;
-
 /** More output than a status command gives: the answer is not one to read. */
 const MAX_OUTPUT = 64 * 1024;
 
@@ -107,13 +104,36 @@ async function codexCheck(codex: CodexSetup, program: string, timeoutMs: number)
 }
 
 /**
- * The engines of this computer, checked with their own status commands. Codex has more checks,
- * in its private base (`codex`). `programs` and `timeoutMs` are for the tests.
+ * Herdr terminals use the core's environment, which can differ from the daemon's. Ask that same
+ * core to run the status command, without a terminal, in the user's home outside any project.
+ * Plain hc exec preserves the program's output and exit code. No credential goes in its arguments.
  */
-export function localEngineChecks(codex: CodexSetup, programs: Record<keyof typeof PROGRAMS, string> = PROGRAMS, timeoutMs = CHECK_TIMEOUT_MS): EngineChecks {
+async function claudeCheck(core: string, home: string, timeoutMs: number): Promise<CheckAnswer> {
+  const seconds = Math.ceil(timeoutMs / 1000);
+  const answer = await answerOf(core, [
+    "exec", "--cwd", home, "--timeout", String(seconds), "--", "claude", ...STATUS_COMMANDS.claude,
+  ], timeoutMs);
+  // A missing core or an unsupported exec command tells us nothing about Claude's installation.
+  if (answer.kind !== "exited") return { kind: "no_answer" };
+  if (answer.code === 1 && !answer.stdout) {
+    try {
+      const error = JSON.parse(answer.stderr)?.error;
+      if (error?.kind === "spawn_failed" && error.message?.endsWith("(os error 2)")) return { kind: "missing" };
+    } catch {
+      // Unrecognized core errors leave the status unknown.
+    }
+  }
+  return answer;
+}
+
+export function localEngineChecks(
+  codex: CodexSetup,
+  { core, home, codexProgram = "codex" }: { core: string; home: string; codexProgram?: string },
+  timeoutMs = CHECK_TIMEOUT_MS,
+): EngineChecks {
   return {
     check: async (engine) => engine === "codex"
-      ? codexCheck(codex, programs.codex, timeoutMs)
-      : STATUS_OF[engine](await answerOf(programs[engine], STATUS_COMMANDS[engine], timeoutMs)),
+      ? codexCheck(codex, codexProgram, timeoutMs)
+      : STATUS_OF[engine](await claudeCheck(core, home, timeoutMs)),
   };
 }

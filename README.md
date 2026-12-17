@@ -208,10 +208,12 @@ then check the file again with `cat "$HOME/ace-example/ace-v1.txt"`.
 
 1. Run the command of **My computers → Connect a computer** again, in its terminal, and wait for
    **Connected**.
-2. In that terminal, run `claude --version`. If Claude Code asks you to sign in when it starts, sign
-   in again, as in its quickstart.
-3. Open the same card and set its status to **In progress** again: that starts a new run of the same
-   card.
+2. Check **My computers** for **Claude Code ready**. ACE checks the login through Herdr Core,
+   which starts your cards. A token set only in the terminal that connects your computer may
+   be unavailable to Herdr. Sign in to Claude Code as the user running Herdr, then wait for the
+   next check. Never paste a token into a card.
+3. If a card is already queued, leave it there. Once the computer is ready it can take the card.
+   For a stopped run, move the card back to **In progress**.
 
 ### A database with no .env
 

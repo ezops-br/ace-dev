@@ -39,7 +39,10 @@ export function envSecrets(env: NodeJS.ProcessEnv): string[] {
 export function engineAdapters(aceUrl: string, core: string, home = homedir(), user = userInfo().username) {
   const base = join(home, ".ace", "codex");
   const configs = tempMcpConfigs(aceUrl, { base, pid: process.pid });
-  const checks = localEngineChecks({ base, qualified: QUALIFIED_CODEX_VERSIONS, managed: managedCodexFiles(user), profiles: configs });
+  const checks = localEngineChecks(
+    { base, qualified: QUALIFIED_CODEX_VERSIONS, managed: managedCodexFiles(user), profiles: configs },
+    { core, home },
+  );
   return { terminals: hcTerminals(core, base), configs, checks };
 }
 
