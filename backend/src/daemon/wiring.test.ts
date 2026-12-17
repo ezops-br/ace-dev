@@ -54,6 +54,9 @@ async function setup(t: TestContext) {
 printf '%s\\n' "$*" >> "$0.calls"
 case "$1" in
   --version) exit 0 ;;
+  exec)
+    if [ -f "$0.signed-in" ]; then echo '{"loggedIn":true}'; exit 0; fi
+    echo '{"loggedIn":false}'; exit 1 ;;
   run) if [ -f "$0.fail" ]; then echo '{"error":{"kind":"spawn_failed","message":"made-up failure"}}' >&2; exit 1; fi; printf '{"address":"t7"}' ;;
   get) cat "$0.get" ;;
   read) printf '{"text":""}' ;;
@@ -95,6 +98,23 @@ async function runDaemon(terminals: Terminals, configs: McpConfigs, checks: Engi
   return { events, reports };
 }
 
+test("a Claude login seen only by the daemon cannot make its Herdr computer ready", posixOnly, async (t) => {
+  const { root, home, hc, calls } = await setup(t);
+  // A direct check from the daemon would succeed. Only the core knows the login used by its terminals.
+  await writeFile(join(root, "claude"), `#!/bin/sh
+echo '{"loggedIn":true}'
+`, { mode: 0o700 });
+  const path = process.env.PATH;
+  process.env.PATH = `${root}:${path}`;
+  t.after(() => void (process.env.PATH = path));
+  const { checks } = engineAdapters("http://127.0.0.1:3000", hc, home, "dev");
+  assert.equal(await checks.check("claude"), "signed_out");
+  await writeFile(`${hc}.signed-in`, "");
+  assert.equal(await checks.check("claude"), "ready");
+  const command = `exec --cwd ${home} --timeout 5 -- claude auth status --json`;
+  assert.deepEqual(await calls(), [command, command]);
+});
+
 test("as shipped, Codex is not ready, and a Codex run fails before any folder, profile or terminal", posixOnly, async (t) => {
   const { root, home, hc, calls } = await setup(t);
   // A Codex that would pass every other check, and a signed-out Claude Code, first on the PATH.
@@ -118,7 +138,7 @@ esac
   const { events, reports } = await runDaemon(terminals, configs, checks, [codexRun], ["running"]);
   assert.equal(reports[0]?.statuses.codex, "unknown");
   assert.deepEqual(events, ["fail 7: Codex is not ready on this computer."]);
-  assert.deepEqual(await calls(), ["--version"]);
+  assert.deepEqual(await calls(), ["--version", `exec --cwd ${home} --timeout 5 -- claude auth status --json`]);
   const base = join(home, ".ace", "codex");
   assert.deepEqual((await readFile(join(bin, "codex.calls"), "utf8")).trimEnd().split("\n"), [`${base}|--version`, `${base}|--version`]);
   // Nothing was made in the home: no ~/.ace, no base, no profile.
