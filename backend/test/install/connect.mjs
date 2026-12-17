@@ -21,6 +21,10 @@ const assets = new Map(await Promise.all(names.map(async (name) => [
   `/api/install/${name}`,
   await readFile(join(backend, name === "daemon.mjs" ? "dist" : "install", name)),
 ])));
+// The daemon travels alone, so the copy served to a computer must carry the Zod license.
+const zodLicense = await readFile(join(backend, "node_modules/zod/LICENSE"), "utf8");
+const daemon = assets.get("/api/install/daemon.mjs").toString().replaceAll("\r\n", "\n");
+assert.ok(daemon.includes(zodLicense.trim().replaceAll("\r\n", "\n")), "missing Zod license");
 const token = randomUUID();
 let revoked = false;
 const events = [];

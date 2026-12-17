@@ -11,11 +11,14 @@ downloads. Retain the upstream notices with any binaries or assets you redistrib
 - The MCP TypeScript SDK, node-postgres and Zod use the MIT license.
 - React, React DOM, React Router, TanStack Query and Mermaid use the MIT license.
   Lucide React includes ISC and MIT notices for its icons.
-- ACE loads Mermaid's prebuilt browser script locally. Its embedded components have
-  their own notices, including [DOMPurify](https://github.com/cure53/DOMPurify)
-  (Apache-2.0 or MPL-2.0) and [ELK](https://github.com/eclipse-elk/elk)
-  and [elkjs](https://github.com/kieler/elkjs). See the notices in the distributed
-  Mermaid script and the respective upstream projects for source and license texts.
+- The local web build uses the prebuilt Mermaid 12.3.0 script. Its source map identifies
+  [DOMPurify 3.4.17](https://github.com/cure53/DOMPurify/blob/3.4.17/LICENSE)
+  (Apache-2.0 or MPL-2.0) and [elkjs 0.12.0](https://github.com/kieler/elkjs/tree/ff5771d7165445c42c408bb8a090c8035272218c),
+  which includes [Eclipse ELK](https://github.com/eclipse-elk/elk). These embedded versions
+  differ from the separate packages in the lockfile. Before redistributing the compiled
+  web assets, check all embedded components, include their notices and license texts,
+  and provide access to the corresponding ELK source under the
+  [Eclipse Public License 2.0](https://www.eclipse.org/legal/epl-2.0/).
 - Archivo and Inter are distributed by Fontsource under the SIL Open Font License 1.1.
   The web build copies their licenses to dist/licenses for the web server.
 

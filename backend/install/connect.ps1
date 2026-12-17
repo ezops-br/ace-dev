@@ -1,4 +1,5 @@
 param([Parameter(Mandatory)][string]$AceUrl, [Parameter(Mandatory)][string]$Token)
+# ACE is licensed under https://polyformproject.org/licenses/perimeter/1.0.1/
 $ErrorActionPreference = 'Stop'
 $previousToken = $env:ACE_TOKEN
 $previousUrl = $env:ACE_URL

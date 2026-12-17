@@ -1,4 +1,5 @@
 #!/bin/sh
+# ACE is licensed under https://polyformproject.org/licenses/perimeter/1.0.1/
 # Run the whole bootstrap only after the download reaches the final line.
 connect_ace() {
   set -eu
