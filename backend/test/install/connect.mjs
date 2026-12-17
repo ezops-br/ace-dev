@@ -59,6 +59,9 @@ const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => sta
 Object.assign(env, {
   HOME: home, USERPROFILE: home, LOCALAPPDATA: join(home, "local"), APPDATA: join(home, "appdata"),
   TEMP: join(home, "temp"), TMP: join(home, "temp"), TMPDIR: join(home, "temp"),
+  // A readiness check can start a persistent Herdr Core. Give this test its own session.
+  HC_SESSION: "ace-" + randomUUID().slice(0, 8), XDG_RUNTIME_DIR: scratch,
+  XDG_STATE_HOME: join(home, "state"), XDG_CONFIG_HOME: join(home, "config"), XDG_DATA_HOME: join(home, "data"),
   POWERSHELL_TELEMETRY_OPTOUT: "1",
 });
 
@@ -85,6 +88,8 @@ try {
   await Promise.all([folder, env.LOCALAPPDATA, env.APPDATA, env.TEMP].map((path) => mkdir(path, { recursive: true })));
   // Exclude host Node, Herdr and agent accounts. Make Unix child tools fail if the token leaks.
   if (!windows) {
+    // macOS can have a long TMPDIR and a 103-byte limit on Unix socket paths.
+    env.HC_SOCKET = join(scratch, "hc.sock");
     await mkdir(env.PATH);
     for (const name of ["curl", "tar", "gzip", "shasum", "sha256sum", "mkdir", "mktemp", "mv", "rm", "uname", "sh", "env"]) {
       const found = spawnSync("/bin/sh", ["-c", "command -v " + name], { encoding: "utf8" });
@@ -139,5 +144,11 @@ try {
   }
   fixture.closeAllConnections();
   fixture.close();
+  // On Windows the core keeps the launch folder and its executable locked after the daemon exits.
+  const core = childOutput.match(/^Herdr Core for this computer: (.+)$/m)?.[1];
+  if (core?.startsWith(join(home, ".ace", "runtime", "herdr-"))) {
+    const stopped = spawnSync(core, ["server", "stop"], { env, cwd: home, windowsHide: true, timeout: 15_000 });
+    assert.equal(stopped.status, 0, "could not stop the installer's isolated Herdr Core");
+  }
   await rm(scratch, { recursive: true, force: true, maxRetries: 3 });
 }
