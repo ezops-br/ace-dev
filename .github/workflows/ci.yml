@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  connect-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm --prefix backend ci
+      - run: npm --prefix backend run build:daemon
+      - run: node backend/test/install/connect.mjs backend
+
+  # ./start.sh twice on a clean runner, the way a person starts ACE.
+  start:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # start.sh can print the owner password and dump app logs containing reset links.
+      # Check its output in the shell and print only the check result.
+      - name: The first run shows the password
+        run: |
+          output=$(./start.sh 2>&1) || {
+            printf 'First start exited with status %s.\n' "$?"
+            exit 1
+          }
+          if ! grep -q '^Owner password: .' <<<"$output"; then
+            echo 'First start did not show an owner password.'
+            exit 1
+          fi
+          sha256sum .env >"$RUNNER_TEMP/ace-first-run.env.sha256"
+          echo 'First start showed an owner password.'
+      - name: The second run does not show it and keeps .env
+        run: |
+          output=$(./start.sh 2>&1) || {
+            printf 'Second start exited with status %s.\n' "$?"
+            exit 1
+          }
+          if grep -q 'Owner password' <<<"$output"; then echo 'Second start showed an owner password.'; exit 1; fi
+          if ! sha256sum --check --status "$RUNNER_TEMP/ace-first-run.env.sha256"; then
+            echo 'Second start did not preserve .env.'
+            exit 1
+          fi
+      - name: Both ports listen only on 127.0.0.1
+        run: |
+          docker compose ps --format '{{.Service}} {{.Ports}}' 2>/dev/null | tee ports.txt
+          grep -qx "app 127.0.0.1:3000->3000/tcp" ports.txt
+          grep -qx "web 127.0.0.1:5173->5173/tcp" ports.txt
+          if grep -E "0\.0\.0\.0|::" ports.txt; then echo "A port listens beyond 127.0.0.1"; exit 1; fi
+      # Another folder: its project does not own port 3000, so it writes no .env and starts nothing.
+      - name: A port of another ACE stops a first run
+        run: |
+          cp -R . ../other && rm ../other/.env
+          status=0
+          output=$(cd ../other && ./start.sh 2>&1) || status=$?
+          if [ "$status" -ne 1 ] || ! grep -Fqx 'Port 3000 of this computer is in use by another program, so ACE can not use it.' <<<"$output"; then
+            printf 'Expected the port 3000 conflict message and exit 1, got exit %s.\n' "$status"
+            exit 1
+          fi
+          test ! -e ../other/.env
+          test -z "$(docker ps -aq --filter label=com.docker.compose.project=other)"
+      - name: A port of another program stops a later run, and that program keeps running
+        run: |
+          docker compose stop web >/dev/null 2>&1 || { echo 'Could not stop the web service.'; exit 1; }
+          python3 -c 'import socket, time; s = socket.socket(); s.bind(("127.0.0.1", 5173)); s.listen(); time.sleep(300)' &
+          holder=$!
+          trap 'kill "$holder" 2>/dev/null || true' EXIT
+          sleep 1
+          status=0
+          output=$(./start.sh 2>&1) || status=$?
+          if [ "$status" -ne 1 ] || ! grep -Fqx 'Port 5173 of this computer is in use by another program, so ACE can not use it.' <<<"$output"; then
+            printf 'Expected the port 5173 conflict message and exit 1, got exit %s.\n' "$status"
+            exit 1
+          fi
+          kill -0 "$holder"
+          if ! sha256sum --check --status "$RUNNER_TEMP/ace-first-run.env.sha256"; then
+            echo 'The port conflict did not preserve .env.'
+            exit 1
+          fi
+      - name: Report service state on failure
+        if: ${{ failure() }}
+        run: |
+          # Only show Docker state fields. Application logs may contain reset links.
+          docker compose ps --all --format '{{.Service}} {{.State}} {{.Health}} exit={{.ExitCode}}' 2>/dev/null ||
+            echo 'Compose service state is unavailable.'
+
+  check:
+    runs-on: ubuntu-latest
+    services:
+      # The shared database of the cluster is Postgres 16. No password: it lives only for this job.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: ace
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ace"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/ace
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - run: npm --prefix backend ci
+      - run: npm --prefix frontend ci
+      - run: npm --prefix backend run typecheck
+      - run: npm --prefix backend run build:daemon
+      - run: node backend/test/install/connect.mjs backend
+      # The tests that read ACE_TEST_DATABASE_URL need a migrated database of their own.
+      # Without it they are skipped.
+      - name: Migrate a database for the backend tests
+        run: |
+          psql "$DATABASE_URL" -c "CREATE DATABASE ace_test"
+          DATABASE_URL=postgres://postgres@localhost:5432/ace_test npm --prefix backend run db:migrate
+      - run: npm --prefix backend test
+        env:
+          ACE_TEST_DATABASE_URL: postgres://postgres@localhost:5432/ace_test
+          # This repository is the public edition: the tests check that the server answers as one.
+          ACE_TEST_EDITION: public
+      - run: npm --prefix frontend run typecheck
+      - run: npm --prefix frontend test
+      - run: npm --prefix frontend run build
+      - name: Check that the frontend serves fonts locally
+        run: |
+          result=0
+          grep -riFl -e 'fonts.googleapis.com' -e 'fonts.gstatic.com' frontend/index.html frontend/src frontend/dist || result=$?
+          test "$result" -eq 1
+      # Here frontend/ already has node_modules and dist: the package must come without them.
+      - name: Pack the npm package and check its files
+        run: node --test launcher/launcher.test.mjs
+
+      - name: Build the server image
+        run: docker build -t ace-server backend
+      - name: Build the web image
+        run: docker build -t ace-web frontend
+
+      # The same command the cluster's job runs, with the server image.
+      - name: Migrate an empty Postgres 16
+        run: docker run --rm --network host -e DATABASE_URL ace-server npm run db:migrate
+      - name: Migrate again, nothing changes
+        run: |
+          docker run --rm --network host -e DATABASE_URL ace-server npm run db:migrate | tee second-run.txt
+          grep -q "No migration to apply" second-run.txt
+      - name: Start the server and check /ready
+        run: |
+          docker run -d --name ace-server --network host -e DATABASE_URL ace-server
+          for _ in $(seq 1 30); do
+            http_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/ready) || http_code=000
+            if [ "$http_code" = "200" ]; then
+              curl -fsS http://localhost:3000/api/install/connect.sh >/dev/null
+              curl -fsS http://localhost:3000/api/install/connect.ps1 >/dev/null
+              curl -fsS http://localhost:3000/api/install/daemon.mjs >/dev/null
+              echo "/ready and the three installer assets answer 200"
+              exit 0
+            fi
+            sleep 1
+          done
+          printf '/ready did not answer 200 (last HTTP status: %s).\n' "$http_code"
+          docker inspect --format 'Server state: {{.State.Status}}, exit={{.State.ExitCode}}' ace-server 2>/dev/null ||
+            echo 'Server container state is unavailable.'
+          exit 1

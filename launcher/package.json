@@ -1,0 +1,19 @@
+{
+  "name": "@ezops-br/ace",
+  "version": "0.1.0",
+  "description": "Start ACE on this computer with Docker.",
+  "license": "SEE LICENSE IN LICENSE",
+  "bin": {
+    "ace-local": "ace-local.mjs"
+  },
+  "files": [
+    "ace-local.mjs",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+    "payload/"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}

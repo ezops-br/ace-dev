@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:cc4e2396139bef278ab10859a6c70354cdf388d845381a01ca0aadce12f104c0
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./start.sh}
+      POSTGRES_DB: ace
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ace"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # Brings the schema up to date, then ends. The server starts only when it succeeded.
+  migrate:
+    build: backend
+    command: ["npm", "run", "db:migrate"]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Run ./start.sh}@postgres:5432/ace
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?Run ./start.sh}@postgres:5432/ace
+      PORT: "3000"
+      ACE_DISABLE_SUBSCRIPTION_PLANNING: ${ACE_DISABLE_SUBSCRIPTION_PLANNING:-0}
+      ACE_URL: ${ACE_URL:-http://127.0.0.1:3000}
+      # ./start.sh writes it in .env with the database password. It encrypts the tokens ACE keeps.
+      ACE_SECRET_KEY: ${ACE_SECRET_KEY:?Run ./start.sh}
+      # The server's GitHub App (README.md): all four, or none.
+      GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
+      GITHUB_APP_CLIENT_ID: ${GITHUB_APP_CLIENT_ID:-}
+      GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
+      # The web's address, used in the password link that this service writes to its log (README.md).
+      ACE_WEB_URL: ${ACE_WEB_URL:-http://127.0.0.1:5173}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: frontend
+    restart: unless-stopped
+    environment:
+      API_URL: http://app:3000
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      - app
+
+volumes:
+  pgdata:

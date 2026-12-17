@@ -1,0 +1,256 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/archivo/600.css";
+@import "@fontsource/archivo/700.css";
+@import "@fontsource/archivo/800.css";
+
+/*
+ * Components use Tailwind theme colors (bg-card, text-muted-foreground), never a raw color.
+ *
+ * Light lives in @theme, so Tailwind makes the utilities and writes the variables on :root.
+ * Utilities read the variables (bg-card is var(--color-card)), so the dark blocks below only
+ * change the variables, and every class works in both themes with no "dark:" prefix.
+ * "static" keeps every token in the output, also the ones no class uses yet.
+ */
+@theme static {
+  /* No Tailwind colors: only the tokens below exist, so bg-red-500 makes nothing. */
+  --color-*: initial;
+
+  /* Fonts. Archivo is the voice (titles). Inter does the work. Mono is for machine things. */
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Archivo", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Surfaces */
+  --color-background: #f7f9fa;
+  --color-surface-sunken: #edf2f4;
+  --color-card: #ffffff;
+  --color-muted: #e4ecee;
+  --color-sidebar: #ffffff;
+
+  /* Lines */
+  --color-border: #dbe3e5;
+  --color-border-strong: #c3d0d3;
+  --color-input: #7d9196;
+
+  /* Text */
+  --color-foreground: #08191c;
+  --color-muted-foreground: #4f6367;
+
+  /* Action. The gradient runs primary to primary-end. */
+  --color-primary: #0f766e;
+  --color-primary-end: #0e7490;
+  --color-primary-hover: #115e59;
+  --color-primary-hover-end: #155e75;
+  --color-primary-foreground: #ffffff;
+  --gradient-primary: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-end) 100%);
+  --gradient-primary-hover: linear-gradient(135deg, var(--color-primary-hover) 0%, var(--color-primary-hover-end) 100%);
+  --color-brand: #e1f2f0;
+  --color-brand-foreground: #0f766e;
+  --color-ring: #0e7490;
+
+  /* Status */
+  --color-info: #0077b6;
+  --color-warning: #e65f00;
+  --color-success: #0e9f6e;
+  --color-destructive: #c4283f;
+  --color-destructive-foreground: #ffffff;
+  --color-destructive-text: #c4283f;
+
+  /* Attention: one orange for everything that needs a person. Text on it is dark ink. */
+  --color-move: var(--color-warning);
+  --color-move-foreground: #08191c;
+
+  /* Radius: round means do, a small radius means read. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-full: 999px;
+
+  /* Line widths */
+  --border-width: 1px;
+  --ring-width: 2px;
+  --ring-offset: 2px;
+
+  /* Elevation. Tinted with the ink color, never pure black. */
+  --shadow-xs: 0 1px 2px 0 rgb(8 25 28 / 0.06);
+  --shadow-lg: 0 14px 34px -10px rgb(8 25 28 / 0.14), 0 5px 12px -6px rgb(8 25 28 / 0.08);
+  --shadow-xl: 0 30px 64px -16px rgb(8 25 28 / 0.26), 0 10px 24px -10px rgb(8 25 28 / 0.12);
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-ease: ease-out;
+}
+
+/* Dark: by the device, unless the person picked light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-background: #0e1113;
+    --color-surface-sunken: #151a1d;
+    --color-card: #1c2226;
+    --color-muted: #252c31;
+    --color-sidebar: #121619;
+    --color-border: #2a3238;
+    --color-border-strong: #3b454c;
+    --color-input: #66767f;
+    --color-foreground: #eef2f4;
+    --color-muted-foreground: #9aa7ae;
+    --color-primary: #00c2b3;
+    --color-primary-end: #3aa8f0;
+    --color-primary-hover: #33d1c4;
+    --color-primary-hover-end: #6cbcf5;
+    --color-primary-foreground: #071014;
+    --color-brand: #15343b;
+    --color-brand-foreground: #67d8e0;
+    --color-ring: #22d3ee;
+    --color-info: #4cb4f0;
+    --color-warning: #ff7a1a;
+    --color-move-foreground: #0e1113;
+    --color-success: #34d399;
+    --color-destructive: #ff8a98;
+    --color-destructive-foreground: #0e1113;
+    --color-destructive-text: #ff8a98;
+    --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 14px 34px -10px rgb(0 0 0 / 0.6), 0 5px 12px -6px rgb(0 0 0 / 0.4);
+    --shadow-xl: 0 30px 64px -16px rgb(0 0 0 / 0.7), 0 10px 24px -10px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+/* Dark: the person picked it. */
+:root[data-theme="dark"] {
+  --color-background: #0e1113;
+  --color-surface-sunken: #151a1d;
+  --color-card: #1c2226;
+  --color-muted: #252c31;
+  --color-sidebar: #121619;
+  --color-border: #2a3238;
+  --color-border-strong: #3b454c;
+  --color-input: #66767f;
+  --color-foreground: #eef2f4;
+  --color-muted-foreground: #9aa7ae;
+  --color-primary: #00c2b3;
+  --color-primary-end: #3aa8f0;
+  --color-primary-hover: #33d1c4;
+  --color-primary-hover-end: #6cbcf5;
+  --color-primary-foreground: #071014;
+  --color-brand: #15343b;
+  --color-brand-foreground: #67d8e0;
+  --color-ring: #22d3ee;
+  --color-info: #4cb4f0;
+  --color-warning: #ff7a1a;
+  --color-move-foreground: #0e1113;
+  --color-success: #34d399;
+  --color-destructive: #ff8a98;
+  --color-destructive-foreground: #0e1113;
+  --color-destructive-text: #ff8a98;
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 14px 34px -10px rgb(0 0 0 / 0.6), 0 5px 12px -6px rgb(0 0 0 / 0.4);
+  --shadow-xl: 0 30px 64px -16px rgb(0 0 0 / 0.7), 0 10px 24px -10px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  -webkit-font-smoothing: antialiased;
+  letter-spacing: -0.005em;
+}
+
+/* In the base layer, so a utility like border-move still wins. */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+}
+
+.font-display {
+  letter-spacing: -0.02em;
+}
+
+/* The dialog backdrop is ink at 50%, the same in both themes. */
+dialog::backdrop {
+  background-color: rgb(8 25 28 / 0.5);
+}
+
+:where(button, a, input, textarea, select):focus-visible {
+  outline: var(--ring-width) solid var(--color-ring);
+  outline-offset: var(--ring-offset);
+}
+
+button:not(:disabled),
+select {
+  cursor: pointer;
+}
+
+/* Motion: color changes take 120ms. Nothing else animates. */
+:where(button, a, input, textarea, select) {
+  transition-property: background-color, border-color, color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/*
+ * Tailwind writes the shadow values of the theme into shadow-xs, shadow-lg and shadow-xl, so the
+ * dark values above would never reach them. These read the variables, so they work in both themes.
+ */
+@utility shadow-xs {
+  --tw-shadow: var(--shadow-xs);
+}
+@utility shadow-lg {
+  --tw-shadow: var(--shadow-lg);
+}
+@utility shadow-xl {
+  --tw-shadow: var(--shadow-xl);
+}
+
+/* Shared looks, so pages do not repeat long class lists. Buttons are fully round: round means do. */
+@utility btn-primary {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold whitespace-nowrap text-primary-foreground shadow-xs disabled:opacity-60;
+  background-image: var(--gradient-primary);
+  &:hover:not(:disabled) {
+    background-image: var(--gradient-primary-hover);
+  }
+}
+@utility btn-quiet {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border-strong bg-card px-5 text-sm font-semibold whitespace-nowrap hover:bg-muted disabled:opacity-60;
+}
+/* The text button: Cancel, Keep it. No border, no fill. */
+@utility btn-text {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap hover:bg-muted disabled:opacity-60;
+}
+/* Solid, inside a dialog. The way in is a text button in destructive-text. */
+@utility btn-danger {
+  @apply inline-flex h-10 items-center justify-center gap-2 rounded-full bg-destructive px-5 text-sm font-semibold whitespace-nowrap text-destructive-foreground disabled:opacity-60;
+}
+/* The buttons of a form dialog, under a line that goes from edge to edge. */
+@utility dialog-footer {
+  @apply -mx-5 mt-6 -mb-5 flex justify-end gap-2 border-t px-5 py-4 md:-mx-7 md:-mb-7 md:px-7;
+}
+@utility field {
+  @apply h-10 w-full rounded-lg border border-input bg-card px-3.5 text-[15px] text-foreground placeholder:text-muted-foreground;
+}
+@utility label {
+  @apply mb-1.5 block text-sm font-medium;
+}
+@utility error-text {
+  @apply text-sm whitespace-pre-line text-destructive-text;
+}
