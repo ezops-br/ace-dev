@@ -1,0 +1,14 @@
+node_modules
+.env
+dist
+.start.lock
+.env.*
+.npmrc
+*.log
+*.tgz
+*.pem
+*.key
+.DS_Store
+.claude/
+.agents/
+.codex/

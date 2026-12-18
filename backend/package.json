@@ -1,0 +1,29 @@
+{
+  "name": "ace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:daemon": "esbuild src/connect.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/daemon.mjs",
+    "prestart": "npm run --silent build:daemon",
+    "start": "tsx src/main.ts",
+    "db:migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "token": "tsx src/token.ts",
+    "daemon": "node --import tsx src/daemon.ts",
+    "typecheck": "tsc",
+    "test": "node --import tsx --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "esbuild": "0.28.2",
+    "smol-toml": "1.9.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
